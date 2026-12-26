@@ -1,4 +1,5 @@
 pub mod bigtext;
+pub mod calendar;
 pub mod checkbox;
 pub mod cursor;
 pub mod diff;
