@@ -13,6 +13,7 @@ pub mod paginator;
 pub mod passwordinput;
 pub mod progress;
 pub mod radiogroup;
+pub mod slider;
 pub mod spinner;
 pub mod stopwatch;
 pub mod textarea;

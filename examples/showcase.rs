@@ -36,6 +36,7 @@ use ratatui_glamour::{
         list::{DefaultDelegate as WidgetListDelegate, DefaultListItem, Model as WidgetList},
         progress::Model as WidgetProgress,
         radiogroup::{Model as WidgetRadioGroup, Orientation as RadioOrientation},
+        slider::Model as WidgetSlider,
         textarea::Model as WidgetTextArea,
         textinput::Model as WidgetTextInput,
         tree_plus::{Content as TreePlusContent, Node as TreePlusNode, TreePlus as WidgetTreePlus},
@@ -1027,6 +1028,7 @@ struct ShowcaseApp {
     widgets_picker: WidgetFilePicker,
     widgets_picker_root: PathBuf,
     widgets_progress: WidgetProgress,
+    widgets_slider: WidgetSlider,
     widgets_check_plain: WidgetCheckbox,
     widgets_check_inline: WidgetCheckbox,
     widgets_check_description: WidgetCheckbox,
@@ -1160,6 +1162,13 @@ impl Default for ShowcaseApp {
         widgets_progress.percentage_style = Style::default().fg(Color::Indexed(250));
         widgets_progress.set_colors(vec![Color::Rgb(90, 86, 224), Color::Rgb(238, 111, 248)]);
         widgets_progress.set_percent(0.64);
+        let mut widgets_slider = WidgetSlider::new(0, 100, 65);
+        widgets_slider.suffix = "%".into();
+        widgets_slider.set_step(5);
+        widgets_slider.filled_style = Style::default().fg(Color::Rgb(157, 127, 245));
+        widgets_slider.track_style = Style::default().fg(Color::Indexed(240));
+        widgets_slider.thumb_style = Style::default().fg(Color::Indexed(219));
+        widgets_slider.value_style = Style::default().fg(Color::Indexed(250));
         let _ = widgets_progress.update(widgets_progress.frame_msg());
 
         let label_color = Color::Indexed(252);
@@ -1398,6 +1407,7 @@ impl Default for ShowcaseApp {
             widgets_picker,
             widgets_picker_root,
             widgets_progress,
+            widgets_slider,
             widgets_check_plain,
             widgets_check_inline,
             widgets_check_description,
@@ -1415,7 +1425,7 @@ impl Default for ShowcaseApp {
 
 impl ShowcaseApp {
     fn set_widgets_focus(&mut self, focus: usize) {
-        self.widgets_focus = focus % 5;
+        self.widgets_focus = focus % 6;
         if self.widgets_focus == 0 {
             self.widgets_input.focus();
             self.widgets_textarea.blur();
@@ -1433,7 +1443,7 @@ impl ShowcaseApp {
     }
 
     fn prev_widget_focus(&mut self) {
-        self.set_widgets_focus((self.widgets_focus + 4) % 5);
+        self.set_widgets_focus((self.widgets_focus + 5) % 6);
     }
 
     fn next_widgets2_focus(&mut self) {
@@ -1683,6 +1693,9 @@ impl ShowcaseApp {
                 let _ = self.widgets_picker.handle_key(&key);
             }
             4 => self.handle_controls_key(key),
+            5 => {
+                self.widgets_slider.handle_key(&key);
+            }
             _ => {}
         }
         true
@@ -2517,9 +2530,10 @@ fn render_widgets_demo(area: Rect, frame: &mut Frame, app: &mut ShowcaseApp) {
         .try_into()
         .unwrap();
 
-    let [progress_area, input_area, controls_area, list_area]: [Rect; 4] = Layout::default()
+    let [progress_area, slider_area, input_area, controls_area, list_area]: [Rect; 5] = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
+            Constraint::Length(3),
             Constraint::Length(3),
             Constraint::Length(3),
             Constraint::Length(11),
@@ -2543,6 +2557,9 @@ fn render_widgets_demo(area: Rect, frame: &mut Frame, app: &mut ShowcaseApp) {
     render_demo_block(frame, progress_area, "Progress", false);
     app.widgets_progress
         .render(inner_rect(progress_area), frame.buffer_mut());
+
+    render_demo_block(frame, slider_area, "Slider  ←/→  Home/End", app.widgets_focus == 5);
+    app.widgets_slider.render(inner_rect(slider_area), frame.buffer_mut());
 
     render_demo_block(frame, input_area, "TextInput", app.widgets_focus == 0);
     frame.render_widget(
