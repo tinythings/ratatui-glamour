@@ -11,6 +11,7 @@ pub struct Model {
     value: i32,
     step: i32,
     pub suffix: String,
+    thumb: char,
     pub filled_style: Style,
     pub track_style: Style,
     pub thumb_style: Style,
@@ -27,6 +28,7 @@ impl Model {
             value: value.clamp(min, max),
             step: 1,
             suffix: String::new(),
+            thumb: '⚪',
             filled_style: Style::default(),
             track_style: Style::default(),
             thumb_style: Style::default(),
@@ -44,6 +46,20 @@ impl Model {
 
     pub fn set_step(&mut self, step: i32) {
         self.step = step.max(1);
+    }
+
+    /// Select a printable handle occupying one or two terminal cells.
+    /// Invalid or zero-width characters leave the previous handle intact.
+    pub fn set_thumb(&mut self, thumb: char) -> bool {
+        if !matches!(unicode_width::UnicodeWidthChar::width(thumb), Some(1 | 2)) {
+            return false;
+        }
+        self.thumb = thumb;
+        true
+    }
+
+    pub fn thumb(&self) -> char {
+        self.thumb
     }
 
     /// Returns whether this slider consumed the key, even at a limit.
@@ -70,8 +86,9 @@ impl Model {
         let digits = self.min.to_string().len().max(self.max.to_string().len());
         let label = format!("{:>digits$}{}", self.value, self.suffix);
         let track = width.saturating_sub(label.width() + 1);
-        const THUMB: &str = "⚪";
-        if track < THUMB.width() {
+        let mut bytes = [0; 4];
+        let handle = self.thumb.encode_utf8(&mut bytes);
+        if track < handle.width() {
             let compact = format!("{}{}", self.value, self.suffix);
             buf.set_stringn(
                 area.x,
@@ -84,14 +101,16 @@ impl Model {
         }
         let span = i64::from(self.max) - i64::from(self.min);
         let offset = i64::from(self.value) - i64::from(self.min);
-        let travel = track - THUMB.width();
+        let travel = track - handle.width();
         let thumb = ((offset * travel as i64 + span / 2) / span.max(1)) as u16;
         let x = area.x + thumb;
         for col in area.x..x {
-            buf[(col, area.y)].set_char('━').set_style(self.filled_style);
+            buf[(col, area.y)]
+                .set_char('━')
+                .set_style(self.filled_style);
         }
-        buf.set_string(x, area.y, THUMB, self.thumb_style);
-        let after = x + THUMB.width() as u16;
+        buf.set_string(x, area.y, &*handle, self.thumb_style);
+        let after = x + handle.width() as u16;
         for col in after..area.x + track as u16 {
             buf[(col, area.y)].set_char('─').set_style(self.track_style);
         }
@@ -132,6 +151,23 @@ mod tests {
         slider.suffix = "%".into();
         let mut buf = Buffer::empty(Rect::new(0, 0, 10, 1));
         for (value, line) in [(0, "⚪───   0%"), (50, "━━⚪─  50%"), (100, "━━━⚪ 100%")]
+        {
+            slider.set_value(value);
+            slider.render(buf.area, &mut buf);
+            assert_eq!(buf, Buffer::with_lines([line]));
+        }
+    }
+
+    #[test]
+    fn one_cell_handle_reaches_both_ends() {
+        let mut slider = Model::new(0, 100, 0);
+        slider.suffix = "%".into();
+        assert!(slider.set_thumb('┃'));
+        assert!(!slider.set_thumb('\n'));
+        assert!(!slider.set_thumb('\u{301}'));
+        assert_eq!(slider.thumb(), '┃');
+        let mut buf = Buffer::empty(Rect::new(0, 0, 10, 1));
+        for (value, line) in [(0, "┃────   0%"), (50, "━━┃──  50%"), (100, "━━━━┃ 100%")]
         {
             slider.set_value(value);
             slider.render(buf.area, &mut buf);
